@@ -1,5 +1,6 @@
 package co.edu.udistrital.controller;
 
+import co.edu.udistrital.model.ErrorAnalysisReport;
 import co.edu.udistrital.model.ExpressionEvaluator;
 import co.edu.udistrital.model.Function;
 import co.edu.udistrital.model.FunctionRepository;
@@ -8,10 +9,6 @@ import co.edu.udistrital.model.RichardsonResult;
 import co.edu.udistrital.view.ConsoleView;
 import java.util.function.DoubleUnaryOperator;
 
-/**
- *
- * @author Jimmy86gb
- */
 public class RichardsonController {
 
     private final ConsoleView view;
@@ -40,9 +37,12 @@ public class RichardsonController {
                     runPreloadedExample(true);
                     break;
                 case 4:
-                    view.showGuide();
+                    runErrorAnalysis();
                     break;
                 case 5:
+                    view.showGuide();
+                    break;
+                case 6:
                     view.showMessage("Programa finalizado.");
                     running = false;
                     break;
@@ -58,7 +58,8 @@ public class RichardsonController {
 
         double x;
         double h;
-        if (view.confirmSuggestedValues(function.getSuggestedX(), function.getSuggestedH())) {
+        if (view.confirmSuggestedValues(function.getSuggestedX(), 
+                function.getSuggestedH())) {
             x = function.getSuggestedX();
             h = function.getSuggestedH();
         } else {
@@ -70,8 +71,11 @@ public class RichardsonController {
         double tolerance = comparisonOnly ? 0.0 : view.readTolerance();
 
         try {
-            RichardsonResult result = engine.compute(function, x, h, levels, tolerance);
-            view.showResult(result);
+            RichardsonResult result = engine.compute(function, x, h, levels, 
+                    tolerance);
+            if (!comparisonOnly) {
+                view.showResult(result);
+            }
             view.showMethodComparison(result);
         } catch (IllegalArgumentException | ArithmeticException e) {
             view.showError(e.getMessage());
@@ -81,7 +85,8 @@ public class RichardsonController {
     private void runCustomFunction() {
         String expression = view.readExpression();
         try {
-            DoubleUnaryOperator operator = ExpressionEvaluator.compile(expression);
+            DoubleUnaryOperator operator = 
+                    ExpressionEvaluator.compile(expression);
             Function function = new Function("f(x) = " + expression, operator);
 
             double x = view.readXValue();
@@ -89,9 +94,27 @@ public class RichardsonController {
             int levels = view.readLevels();
             double tolerance = view.readTolerance();
 
-            RichardsonResult result = engine.compute(function, x, h, levels, tolerance);
+            RichardsonResult result = engine.compute(function, x, h, levels, 
+                    tolerance);
             view.showResult(result);
             view.showMethodComparison(result);
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            view.showError(e.getMessage());
+        }
+    }
+
+    private void runErrorAnalysis() {
+        int index = view.selectExample(repository.getExamples());
+        Function function = repository.getByIndex(index);
+
+        double x = view.confirmSuggestedX(function.getSuggestedX())
+                ? function.getSuggestedX()
+                : view.readXValue();
+
+        try {
+            ErrorAnalysisReport report = 
+                    engine.analyzeTruncationVsRounding(function, x);
+            view.showErrorAnalysis(report);
         } catch (IllegalArgumentException | ArithmeticException e) {
             view.showError(e.getMessage());
         }

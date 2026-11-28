@@ -1,9 +1,5 @@
 package co.edu.udistrital.model;
 
-/**
- *
- * @author Jimmy86gb
- */
 public class RichardsonResult {
 
     private final Function function;
@@ -17,17 +13,21 @@ public class RichardsonResult {
     private final Double exactValue;
     private final Double exactAbsoluteError;
     private final Double relativePercentageError;
-    private final double forwardDifference;
+    private final Double forwardDifference;
+    private final Double backwardDifference;
     private final double initialCenteredDifference;
+    private final Double fivePointCenteredDifference;
     private final boolean convergedByTolerance;
     private final boolean roundingWarning;
 
-    public RichardsonResult(Function function, double x, double initialH, double[][] table,
-                            double[] stepSizes, int computedLevels, double finalApproximation,
-                            double estimatedError, Double exactValue, Double exactAbsoluteError,
-                            Double relativePercentageError, double forwardDifference,
-                            double initialCenteredDifference, boolean convergedByTolerance,
-                            boolean roundingWarning) {
+    public RichardsonResult(Function function, double x, double initialH, 
+            double[][] table, double[] stepSizes, int computedLevels, 
+            double finalApproximation, double estimatedError, Double exactValue,
+            Double exactAbsoluteError, Double relativePercentageError, 
+            Double forwardDifference, Double backwardDifference, 
+            double initialCenteredDifference, 
+            Double fivePointCenteredDifference, boolean convergedByTolerance,
+            boolean roundingWarning) {
         this.function = function;
         this.x = x;
         this.initialH = initialH;
@@ -40,7 +40,9 @@ public class RichardsonResult {
         this.exactAbsoluteError = exactAbsoluteError;
         this.relativePercentageError = relativePercentageError;
         this.forwardDifference = forwardDifference;
+        this.backwardDifference = backwardDifference;
         this.initialCenteredDifference = initialCenteredDifference;
+        this.fivePointCenteredDifference = fivePointCenteredDifference;
         this.convergedByTolerance = convergedByTolerance;
         this.roundingWarning = roundingWarning;
     }
@@ -89,12 +91,20 @@ public class RichardsonResult {
         return relativePercentageError;
     }
 
-    public double getForwardDifference() {
+    public Double getForwardDifference() {
         return forwardDifference;
+    }
+
+    public Double getBackwardDifference() {
+        return backwardDifference;
     }
 
     public double getInitialCenteredDifference() {
         return initialCenteredDifference;
+    }
+
+    public Double getFivePointCenteredDifference() {
+        return fivePointCenteredDifference;
     }
 
     public boolean isConvergedByTolerance() {

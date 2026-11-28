@@ -1,5 +1,6 @@
 package co.edu.udistrital.view;
 
+import co.edu.udistrital.model.ErrorAnalysisReport;
 import co.edu.udistrital.model.Function;
 import co.edu.udistrital.model.RichardsonExtrapolation;
 import co.edu.udistrital.model.RichardsonResult;
@@ -7,10 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
 
-/**
- *
- * @author Jimmy86gb
- */
 public class ConsoleView {
 
     private final Scanner scanner;
@@ -20,16 +17,17 @@ public class ConsoleView {
     }
 
     public int showMainMenu() {
-        System.out.println("\n=======================================================");
-        System.out.println("   DERIVACION NUMERICA - EXTRAPOLACION DE RICHARDSON");
-        System.out.println("=======================================================");
+        System.out.println("\n=============================================================");
+        System.out.println("     DERIVACION NUMERICA - EXTRAPOLACION DE RICHARDSON");
+        System.out.println("=============================================================");
         System.out.println("1. Ejecutar con ejemplo precargado");
         System.out.println("2. Ingresar funcion personalizada");
-        System.out.println("3. Comparativa directa: O(h) vs O(h^2) vs Richardson");
-        System.out.println("4. Guia de sintaxis y formulas del metodo");
-        System.out.println("5. Salir");
-        System.out.println("-------------------------------------------------------");
-        return readIntInRange("Seleccione una opcion: ", 1, 5);
+        System.out.println("3. Comparativa directa: O(h), O(h^2), O(h^4) y Richardson");
+        System.out.println("4. Analisis de error: truncamiento vs. redondeo (1e-1 a 1e-14)");
+        System.out.println("5. Guia de sintaxis y formulas de los metodos");
+        System.out.println("6. Salir");
+        System.out.println("-------------------------------------------------------------");
+        return readIntInRange("Seleccione una opcion: ", 1, 6);
     }
 
     public int selectExample(List<Function> examples) {
@@ -44,6 +42,12 @@ public class ConsoleView {
 
     public boolean confirmSuggestedValues(double suggestedX, double suggestedH) {
         System.out.printf(Locale.US, "Usar valores sugeridos (x = %.6f, h = %.6f)? [s/n]: ", suggestedX, suggestedH);
+        String response = scanner.nextLine().trim().toLowerCase();
+        return response.equals("s") || response.equals("si");
+    }
+
+    public boolean confirmSuggestedX(double suggestedX) {
+        System.out.printf(Locale.US, "Usar punto sugerido (x = %.6f)? [s/n]: ", suggestedX);
         String response = scanner.nextLine().trim().toLowerCase();
         return response.equals("s") || response.equals("si");
     }
@@ -149,29 +153,66 @@ public class ConsoleView {
     }
 
     public void showMethodComparison(RichardsonResult result) {
-        System.out.println("\n--- Comparativa de ordenes de error (mismo h inicial) ---");
+        System.out.println("\n--- Comparativa de metodos de derivacion numerica (mismo h inicial) ---");
         System.out.printf(Locale.US, "Funcion: %s en x = %.6f (h = %.6f)%n",
                 result.getFunction().getExpression(), result.getX(), result.getInitialH());
-        System.out.println("-------------------------------------------------------------------------");
-        System.out.printf("%-34s | %-18s | %-15s%n", "Metodo", "Aproximacion", "Error absoluto");
-        System.out.println("-------------------------------------------------------------------------");
+        System.out.println("----------------------------------------------------------------------------");
+        System.out.printf("%-36s | %-18s | %-15s%n", "Metodo", "Aproximacion", "Error absoluto");
+        System.out.println("----------------------------------------------------------------------------");
 
         Double exact = result.getExactValue();
-        String forwardErr = (exact != null) ? String.format(Locale.US, "%.6e", Math.abs(exact - result.getForwardDifference())) : "N/A";
-        String centeredErr = (exact != null) ? String.format(Locale.US, "%.6e", Math.abs(exact - result.getInitialCenteredDifference())) : "N/A";
-        String richardsonErr = (exact != null) ? String.format(Locale.US, "%.6e", result.getExactAbsoluteError()) : "N/A";
 
-        System.out.printf(Locale.US, "%-34s | %-18.12f | %-15s%n",
-                "Diferencia hacia adelante O(h)", result.getForwardDifference(), forwardErr);
-        System.out.printf(Locale.US, "%-34s | %-18.12f | %-15s%n",
-                "Diferencia centrada O(h^2)", result.getInitialCenteredDifference(), centeredErr);
-        System.out.printf(Locale.US, "%-34s | %-18.12f | %-15s%n",
-                "Richardson D(" + result.getComputedLevels() + "," + result.getComputedLevels() + ") O(h^" + (2 * result.getComputedLevels()) + ")",
-                result.getFinalApproximation(), richardsonErr);
-        System.out.println("-------------------------------------------------------------------------");
+        printComparisonRow("Diferencia hacia adelante O(h)", result.getForwardDifference(), exact);
+        printComparisonRow("Diferencia hacia atras O(h)", result.getBackwardDifference(), exact);
+        printComparisonRow("Diferencia centrada O(h^2)", result.getInitialCenteredDifference(), exact);
+        printComparisonRow("Diferencia centrada 5 pts O(h^4)", result.getFivePointCenteredDifference(), exact);
+
+        String richardsonLabel = "Richardson D(" + result.getComputedLevels() + ","
+                + result.getComputedLevels() + ") O(h^" + (2 * result.getComputedLevels()) + ")";
+        printComparisonRow(richardsonLabel, result.getFinalApproximation(), exact);
+
+        System.out.println("----------------------------------------------------------------------------");
         if (exact != null) {
             System.out.printf(Locale.US, "Valor exacto f'(x): %.12f%n", exact);
         }
+    }
+
+    public void showErrorAnalysis(ErrorAnalysisReport report) {
+        System.out.println("\n=======================================================================================");
+        System.out.println("ANALISIS DE ERROR: TRUNCAMIENTO VS. REDONDEO - " + report.getFunction().getExpression());
+        System.out.printf(Locale.US, "Punto x = %.6f | Valor exacto f'(x) = %.12f%n",
+                report.getX(), report.getExactValue());
+        System.out.println("=======================================================================================");
+        System.out.printf("%-10s | %-16s | %-14s | %-14s | %-14s%n",
+                "Paso h", "Centrada O(h^2)", "Err. Adel. O(h)", "Err. Cent. O(h^2)", "Err. 5pts O(h^4)");
+        System.out.println("---------------------------------------------------------------------------------------");
+
+        for (ErrorAnalysisReport.StepEntry entry : report.getEntries()) {
+            boolean isOptimal = Double.compare(entry.getStepH(), report.getOptimalCenteredH()) == 0;
+            String marker = isOptimal ? " <-- optimo O(h^2)" : "";
+
+            System.out.printf(Locale.US, "%-10.0e | %-16s | %-14s | %-14s | %-14s%s%n",
+                    entry.getStepH(),
+                    formatFixed(entry.getCenteredApprox()),
+                    formatScientific(entry.getForwardError()),
+                    formatScientific(entry.getCenteredError()),
+                    formatScientific(entry.getFivePointError()),
+                    marker);
+        }
+
+        System.out.println("---------------------------------------------------------------------------------------");
+        if (!Double.isNaN(report.getOptimalCenteredH())) {
+            System.out.printf(Locale.US, "Menor error en centrada O(h^2)      : %.6e (alcanzado en h = %.0e)%n",
+                    report.getMinCenteredError(), report.getOptimalCenteredH());
+        }
+        if (report.getRichardsonReferenceApprox() != null) {
+            System.out.printf(Locale.US, "Referencia Richardson D(4,4) h=0.1  : %.12f (error = %.6e)%n",
+                    report.getRichardsonReferenceApprox(), report.getRichardsonReferenceError());
+        }
+        System.out.println("\nInterpretacion:");
+        System.out.println("- Al principio, reducir h disminuye el error de truncamiento.");
+        System.out.println("- Despues del punto optimo, el error vuelve a crecer por perdida de precision en coma flotante.");
+        System.out.println("- Richardson logra una precision igual o superior usando un h grande (0.1), evitando el redondeo.");
     }
 
     public void showGuide() {
@@ -184,8 +225,12 @@ public class ConsoleView {
         System.out.println("             exp(), ln(), log(), sqrt(), abs()");
         System.out.println("Ejemplos   : e^x   |   sin(x^2) + 3*x   |   ln(x)/x");
         System.out.println("\n--- Formulas aplicadas ---");
-        System.out.println("Base (j=1) : D(i,1) = [f(x + h_i) - f(x - h_i)] / (2 * h_i),  con h_i = h / 2^(i-1)");
-        System.out.println("Recurrencia: D(i,j) = D(i,j-1) + [D(i,j-1) - D(i-1,j-1)] / (4^(j-1) - 1)");
+        System.out.println("Adelante O(h)    : [f(x + h) - f(x)] / h");
+        System.out.println("Atras O(h)       : [f(x) - f(x - h)] / h");
+        System.out.println("Centrada O(h^2)  : [f(x + h) - f(x - h)] / (2 * h)");
+        System.out.println("Centrada O(h^4)  : [-f(x + 2h) + 8f(x + h) - 8f(x - h) + f(x - 2h)] / (12 * h)");
+        System.out.println("Richardson Base  : D(i,1) = [f(x + h_i) - f(x - h_i)] / (2 * h_i),  con h_i = h / 2^(i-1)");
+        System.out.println("Richardson Rec.  : D(i,j) = D(i,j-1) + [D(i,j-1) - D(i-1,j-1)] / (4^(j-1) - 1)");
     }
 
     public void showError(String message) {
@@ -194,6 +239,25 @@ public class ConsoleView {
 
     public void showMessage(String message) {
         System.out.println(message);
+    }
+
+    private void printComparisonRow(String label, Double approximation, Double exact) {
+        if (approximation == null) {
+            System.out.printf("%-36s | %-18s | %-15s%n", label, "Fuera de dominio", "N/A");
+            return;
+        }
+        String errorText = (exact != null)
+                ? String.format(Locale.US, "%.6e", Math.abs(exact - approximation))
+                : "N/A";
+        System.out.printf(Locale.US, "%-36s | %-18.12f | %-15s%n", label, approximation, errorText);
+    }
+
+    private String formatFixed(Double value) {
+        return (value == null) ? "Fuera dominio" : String.format(Locale.US, "%.10f", value);
+    }
+
+    private String formatScientific(Double value) {
+        return (value == null) ? "N/A" : String.format(Locale.US, "%.6e", value);
     }
 
     private int readIntInRange(String prompt, int min, int max) {
